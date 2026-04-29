@@ -6,12 +6,14 @@
   box-sizing: border-box;
 }
 
+/* Colors mirror hud.bg (#000000) and hud.text (#a0f0ff) from tailwind.config.ts */
 body {
   background: #000;
   color: #a0f0ff;
 }
 
 /* Ambient top glow — subtle radial behind the nav */
+/* #00d4ff06 mirrors hud.primary from tailwind.config.ts */
 body::before {
   content: '';
   position: fixed;
