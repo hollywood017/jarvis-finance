@@ -1,12 +1,11 @@
+import { getSubscriptions } from '@/lib/subscriptions'
+import { SubscriptionList } from '@/components/subscriptions/SubscriptionList'
+
 export default function SubscriptionsPage() {
+  const subscriptions = getSubscriptions()
   return (
     <div className="border border-hud-border rounded p-6 bg-hud-surface">
-      <div className="font-mono text-hud-muted text-[9px] tracking-widest mb-3">
-        SUBSCRIPTION AUDIT
-      </div>
-      <p className="font-sans text-hud-muted text-sm">
-        Subscription detection arrives in Phase 3.
-      </p>
+      <SubscriptionList subscriptions={subscriptions} />
     </div>
   )
 }
