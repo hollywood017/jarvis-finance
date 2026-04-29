@@ -30,4 +30,13 @@ describe('HudTile', () => {
     )
     expect(screen.getByText('custom content')).toBeInTheDocument()
   })
+
+  it('suppresses value when children are provided', () => {
+    render(
+      <HudTile label="XP">
+        <span>custom content</span>
+      </HudTile>
+    )
+    expect(screen.getByText('custom content')).toBeInTheDocument()
+  })
 })

@@ -1,9 +1,8 @@
-interface HudTileProps {
-  label: string
-  value?: string
-  sub?: string
-  children?: React.ReactNode
-}
+import React from 'react'
+
+type HudTileProps =
+  | { label: string; value: string; sub?: string; children?: never }
+  | { label: string; children: React.ReactNode; value?: never; sub?: never }
 
 export function HudTile({ label, value, sub, children }: HudTileProps) {
   return (
