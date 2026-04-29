@@ -9,6 +9,7 @@ export const XP_VALUES = {
   subscription_flagged: 30,
   jarvis_chat: 10,
   month_analyzed: 150,
+  plaid_connected: 50,
 } as const
 
 export type XpEventType = keyof typeof XP_VALUES

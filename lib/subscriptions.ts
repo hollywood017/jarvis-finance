@@ -40,3 +40,8 @@ export function toggleFlag(id: string): void {
 export function deleteSubscription(id: string): void {
   getDb().prepare('DELETE FROM subscriptions WHERE id = ?').run(id)
 }
+
+export function detectSubscriptions(): number {
+  // Stub — full implementation in Task 3
+  return 0
+}
