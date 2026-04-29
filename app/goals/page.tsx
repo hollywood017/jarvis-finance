@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { getGoals } from '@/lib/goals'
 import { GoalList } from '@/components/goals/GoalList'
 import { getDb } from '@/lib/db'

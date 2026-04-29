@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { getRecentMemories } from '@/lib/jarvis'
 import { getXpSummary } from '@/lib/xp'
 import { getDb } from '@/lib/db'

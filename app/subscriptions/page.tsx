@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { getSubscriptions } from '@/lib/subscriptions'
 import { SubscriptionList } from '@/components/subscriptions/SubscriptionList'
 

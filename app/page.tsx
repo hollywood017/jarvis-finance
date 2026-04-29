@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { redirect } from 'next/navigation'
 import { HudTile } from '@/components/hud/HudTile'
 import { GlowBar } from '@/components/hud/GlowBar'

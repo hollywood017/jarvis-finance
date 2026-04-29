@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { getBudgetsWithSpend } from '@/lib/budget'
 import { BudgetList } from '@/components/budget/BudgetList'
 

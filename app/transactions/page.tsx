@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { Suspense } from 'react'
 import { getDb } from '@/lib/db'
 import { PlaidLinkButton } from '@/components/plaid/PlaidLinkButton'
