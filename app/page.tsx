@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation'
 import { HudTile } from '@/components/hud/HudTile'
 import { GlowBar } from '@/components/hud/GlowBar'
 import { getBudgetsWithSpend } from '@/lib/budget'
@@ -13,10 +14,14 @@ function fmt(n: number) {
 }
 
 export default function DashboardPage() {
+  const db = getDb()
+  const onboardingDone = db.prepare("SELECT value FROM settings WHERE key='onboarding_complete'").get()
+  if (!onboardingDone) {
+    redirect('/onboarding')
+  }
+
   const budgets = getBudgetsWithSpend(CURRENT_MONTH).slice(0, 3)
   const goals = getGoals().filter(g => !g.completed_at).slice(0, 3)
-
-  const db = getDb()
 
   const netWorthRow = db.prepare('SELECT COALESCE(SUM(balance), 0) AS total FROM accounts').get() as { total: number }
   const spendRow = db.prepare(

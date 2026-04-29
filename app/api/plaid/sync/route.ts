@@ -53,6 +53,7 @@ export async function POST() {
         account_id,
         tx.amount,
         tx.merchant_name ?? tx.name,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (tx as any).personal_finance_category?.primary ?? tx.category?.[0] ?? 'Uncategorized',
         tx.date
       )
