@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: '/goals', label: 'GOALS' },
   { href: '/budget', label: 'BUDGET' },
   { href: '/jarvis', label: 'JARVIS' },
+  { href: '/settings', label: 'SETTINGS' },
 ]
 
 export function HudNav() {
