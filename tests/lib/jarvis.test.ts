@@ -1,11 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import Database from 'better-sqlite3'
-import { randomUUID } from 'crypto'
 
-function buildDb(): Database.Database {
-  const db = new Database(':memory:')
-  db.pragma('journal_mode = WAL')
-  db.exec(`
+let db: Database.Database
+
+// Create in-memory DB before mock is set up
+const buildDb = () => {
+  const d = new Database(':memory:')
+  d.pragma('journal_mode = WAL')
+  d.exec(`
     CREATE TABLE IF NOT EXISTS accounts (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -83,72 +85,41 @@ function buildDb(): Database.Database {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `)
-  return db
+  return d
 }
 
-function saveMemory(db: Database.Database, data: { type: string; content: string; month: string }) {
-  const id = randomUUID()
-  db.prepare('INSERT INTO jarvis_memory (id, type, content, month) VALUES (?, ?, ?, ?)').run(id, data.type, data.content, data.month)
-  return db.prepare('SELECT * FROM jarvis_memory WHERE id = ?').get(id) as { id: string; type: string; content: string; month: string; created_at: string }
-}
+vi.mock('../../lib/db', () => ({
+  getDb: () => db,
+}))
 
-function getRecentMemories(db: Database.Database, limit: number) {
-  return db.prepare('SELECT * FROM jarvis_memory ORDER BY created_at DESC LIMIT ?').all(limit) as Array<{ id: string; type: string; content: string; month: string; created_at: string }>
-}
-
-function saveMonthlyReport(db: Database.Database, data: { month: string; income: number; total_spend: number; saved: number; insights_json: string }) {
-  const id = randomUUID()
-  db.prepare(`
-    INSERT INTO monthly_reports (id, month, income, total_spend, saved, insights_json)
-    VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(month) DO UPDATE SET
-      income = excluded.income,
-      total_spend = excluded.total_spend,
-      saved = excluded.saved,
-      insights_json = excluded.insights_json
-  `).run(id, data.month, data.income, data.total_spend, data.saved, data.insights_json)
-  return db.prepare('SELECT * FROM monthly_reports WHERE month = ?').get(data.month) as { id: string; month: string; income: number; total_spend: number; saved: number; insights_json: string; created_at: string }
-}
-
-function getMonthlyReport(db: Database.Database, month: string) {
-  const row = db.prepare('SELECT * FROM monthly_reports WHERE month = ?').get(month)
-  return row ? (row as { id: string; month: string; income: number; total_spend: number; saved: number; insights_json: string; created_at: string }) : null
-}
-
-function getAdaptiveTier(db: Database.Database): 'generic' | 'pattern' | 'predictive' {
-  const { cnt } = db.prepare('SELECT COUNT(DISTINCT month) AS cnt FROM monthly_reports').get() as { cnt: number }
-  if (cnt >= 6) return 'predictive'
-  if (cnt >= 3) return 'pattern'
-  return 'generic'
-}
+// Import AFTER mock is set up
+import { saveMemory, getRecentMemories, saveMonthlyReport, getMonthlyReport, getFinancialContext } from '../../lib/jarvis'
 
 describe('jarvis data layer', () => {
-  let db: Database.Database
-
   beforeEach(() => {
     db = buildDb()
   })
 
   it('saveMemory inserts a row, getRecentMemories returns it', () => {
-    const memory = saveMemory(db, { type: 'observation', content: 'Spending increased in dining', month: '2026-04' })
+    const memory = saveMemory({ type: 'observation', content: 'Spending increased in dining', month: '2026-04' })
     expect(memory.id).toBeTruthy()
     expect(memory.type).toBe('observation')
     expect(memory.content).toBe('Spending increased in dining')
     expect(memory.month).toBe('2026-04')
 
-    const memories = getRecentMemories(db, 10)
+    const memories = getRecentMemories(10)
     expect(memories).toHaveLength(1)
     expect(memories[0].id).toBe(memory.id)
   })
 
   it('saveMonthlyReport upserts correctly', () => {
-    saveMonthlyReport(db, { month: '2026-03', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
-    saveMonthlyReport(db, { month: '2026-03', income: 6000, total_spend: 3500, saved: 2500, insights_json: '["updated"]' })
+    saveMonthlyReport({ month: '2026-03', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
+    saveMonthlyReport({ month: '2026-03', income: 6000, total_spend: 3500, saved: 2500, insights_json: '["updated"]' })
 
     const count = (db.prepare('SELECT COUNT(*) AS cnt FROM monthly_reports WHERE month = ?').get('2026-03') as { cnt: number }).cnt
     expect(count).toBe(1)
 
-    const report = getMonthlyReport(db, '2026-03')
+    const report = getMonthlyReport('2026-03')
     expect(report).not.toBeNull()
     expect(report!.income).toBe(6000)
     expect(report!.total_spend).toBe(3500)
@@ -157,26 +128,38 @@ describe('jarvis data layer', () => {
   })
 
   it('getMonthlyReport returns null for missing month, returns report for existing month', () => {
-    const missing = getMonthlyReport(db, '2020-01')
+    const missing = getMonthlyReport('2020-01')
     expect(missing).toBeNull()
 
-    saveMonthlyReport(db, { month: '2026-04', income: 4000, total_spend: 2500, saved: 1500, insights_json: '[]' })
-    const found = getMonthlyReport(db, '2026-04')
+    saveMonthlyReport({ month: '2026-04', income: 4000, total_spend: 2500, saved: 1500, insights_json: '[]' })
+    const found = getMonthlyReport('2026-04')
     expect(found).not.toBeNull()
     expect(found!.month).toBe('2026-04')
   })
 
   it('adaptive tier: 0 rows → generic, 3 rows → pattern, 6 rows → predictive', () => {
-    expect(getAdaptiveTier(db)).toBe('generic')
+    expect(getFinancialContext('2026-01').adaptiveTier).toBe('generic')
 
-    saveMonthlyReport(db, { month: '2026-01', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
-    saveMonthlyReport(db, { month: '2026-02', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
-    saveMonthlyReport(db, { month: '2026-03', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
-    expect(getAdaptiveTier(db)).toBe('pattern')
+    saveMonthlyReport({ month: '2026-01', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
+    saveMonthlyReport({ month: '2026-02', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
+    saveMonthlyReport({ month: '2026-03', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
+    expect(getFinancialContext('2026-03').adaptiveTier).toBe('pattern')
 
-    saveMonthlyReport(db, { month: '2026-04', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
-    saveMonthlyReport(db, { month: '2026-05', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
-    saveMonthlyReport(db, { month: '2026-06', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
-    expect(getAdaptiveTier(db)).toBe('predictive')
+    saveMonthlyReport({ month: '2026-04', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
+    saveMonthlyReport({ month: '2026-05', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
+    saveMonthlyReport({ month: '2026-06', income: 5000, total_spend: 3000, saved: 2000, insights_json: '[]' })
+    expect(getFinancialContext('2026-06').adaptiveTier).toBe('predictive')
+  })
+
+  it('getFinancialContext runs without error on empty DB', () => {
+    const ctx = getFinancialContext('2026-04')
+    expect(ctx.currentMonth).toBe('2026-04')
+    expect(ctx.budgets).toEqual([])
+    expect(ctx.goals).toEqual([])
+    expect(ctx.subscriptions).toEqual([])
+    expect(ctx.recentTransactions).toEqual([])
+    expect(ctx.monthlyReports).toEqual([])
+    expect(ctx.memories).toEqual([])
+    expect(ctx.adaptiveTier).toBe('generic')
   })
 })

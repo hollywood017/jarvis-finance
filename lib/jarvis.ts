@@ -34,12 +34,14 @@ export function saveMemory(data: { type: string; content: string; month: string 
   const db = getDb()
   const id = randomUUID()
   db.prepare('INSERT INTO jarvis_memory (id, type, content, month) VALUES (?, ?, ?, ?)').run(id, data.type, data.content, data.month)
-  return db.prepare('SELECT * FROM jarvis_memory WHERE id = ?').get(id) as JarvisMemory
+  const row = db.prepare('SELECT * FROM jarvis_memory WHERE id = ?').get(id)
+  if (!row) throw new Error(`Failed to save memory ${id}`)
+  return row as JarvisMemory
 }
 
 export function saveMonthlyReport(data: { month: string; income: number; total_spend: number; saved: number; insights_json: string }): MonthlyReport {
   const db = getDb()
-  const id = randomUUID()
+  const id = randomUUID() // discarded on conflict — existing row id is preserved by SQLite upsert
   db.prepare(`
     INSERT INTO monthly_reports (id, month, income, total_spend, saved, insights_json)
     VALUES (?, ?, ?, ?, ?, ?)
@@ -49,7 +51,9 @@ export function saveMonthlyReport(data: { month: string; income: number; total_s
       saved = excluded.saved,
       insights_json = excluded.insights_json
   `).run(id, data.month, data.income, data.total_spend, data.saved, data.insights_json)
-  return db.prepare('SELECT * FROM monthly_reports WHERE month = ?').get(data.month) as MonthlyReport
+  const row = db.prepare('SELECT * FROM monthly_reports WHERE month = ?').get(data.month)
+  if (!row) throw new Error(`Failed to save monthly report for ${data.month}`)
+  return row as MonthlyReport
 }
 
 export function getMonthlyReport(month: string): MonthlyReport | null {
@@ -59,35 +63,36 @@ export function getMonthlyReport(month: string): MonthlyReport | null {
 
 export function getFinancialContext(month: string): FinancialContext {
   const db = getDb()
+  return db.transaction((): FinancialContext => {
+    const budgets = getBudgetsWithSpend(month).map(b => ({
+      category: b.category,
+      monthly_limit: b.monthly_limit,
+      spent: b.spent,
+    }))
 
-  const budgets = getBudgetsWithSpend(month).map(b => ({
-    category: b.category,
-    monthly_limit: b.monthly_limit,
-    spent: b.spent,
-  }))
+    const goals = db.prepare(
+      'SELECT name, emoji, target_amount, saved_amount, term FROM goals WHERE completed_at IS NULL ORDER BY created_at DESC'
+    ).all() as FinancialContext['goals']
 
-  const goals = db.prepare(
-    'SELECT name, emoji, target_amount, saved_amount, term FROM goals WHERE completed_at IS NULL ORDER BY created_at DESC'
-  ).all() as FinancialContext['goals']
+    const subscriptions = db.prepare(
+      'SELECT merchant, amount, interval_days, flagged FROM subscriptions ORDER BY amount DESC'
+    ).all() as FinancialContext['subscriptions']
 
-  const subscriptions = db.prepare(
-    'SELECT merchant, amount, interval_days, flagged FROM subscriptions ORDER BY amount DESC'
-  ).all() as FinancialContext['subscriptions']
+    const recentTransactions = db.prepare(
+      "SELECT merchant, amount, category, date FROM transactions WHERE date >= date('now', '-30 days') ORDER BY date DESC LIMIT 50"
+    ).all() as FinancialContext['recentTransactions']
 
-  const recentTransactions = db.prepare(
-    "SELECT merchant, amount, category, date FROM transactions WHERE date >= date('now', '-30 days') ORDER BY date DESC LIMIT 50"
-  ).all() as FinancialContext['recentTransactions']
+    const monthlyReports = getMonthlyReports(6)
+    const memories = getRecentMemories(10)
 
-  const monthlyReports = getMonthlyReports(6)
-  const memories = getRecentMemories(10)
+    const reportCount = (db.prepare('SELECT COUNT(DISTINCT month) AS cnt FROM monthly_reports').get() as { cnt: number }).cnt
+    let adaptiveTier: FinancialContext['adaptiveTier']
+    if (reportCount >= 6) adaptiveTier = 'predictive'
+    else if (reportCount >= 3) adaptiveTier = 'pattern'
+    else adaptiveTier = 'generic'
 
-  const reportCount = (db.prepare('SELECT COUNT(DISTINCT month) AS cnt FROM monthly_reports').get() as { cnt: number }).cnt
-  let adaptiveTier: FinancialContext['adaptiveTier']
-  if (reportCount >= 6) adaptiveTier = 'predictive'
-  else if (reportCount >= 3) adaptiveTier = 'pattern'
-  else adaptiveTier = 'generic'
-
-  return { currentMonth: month, budgets, goals, subscriptions, recentTransactions, monthlyReports, memories, adaptiveTier }
+    return { currentMonth: month, budgets, goals, subscriptions, recentTransactions, monthlyReports, memories, adaptiveTier }
+  })()
 }
 
 export function buildSystemPrompt(ctx: FinancialContext): string {
