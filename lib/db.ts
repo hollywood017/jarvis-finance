@@ -98,5 +98,18 @@ function initSchema(db: Database.Database): void {
       key TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS plaid_items (
+      item_id TEXT PRIMARY KEY,
+      access_token TEXT NOT NULL,
+      institution_name TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `)
+
+  // Add plaid_item_id to accounts if missing (schema migration)
+  const cols = db.prepare("PRAGMA table_info(accounts)").all() as { name: string }[]
+  if (!cols.find(c => c.name === 'plaid_item_id')) {
+    db.exec('ALTER TABLE accounts ADD COLUMN plaid_item_id TEXT')
+  }
 }
