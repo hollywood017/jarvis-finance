@@ -15,12 +15,18 @@ function pct(saved: number, target: number) {
   return Math.min(Math.round((saved / target) * 100), 100)
 }
 
-export function GoalList({ goals: initial }: { goals: GoalRow[] }) {
-  const [goals, setGoals] = useState(initial)
+interface GoalListProps {
+  goals: GoalRow[]
+  monthlySavingsRate?: number
+}
+
+export function GoalList({ goals: initialGoals, monthlySavingsRate = 0 }: GoalListProps) {
+  const [goals, setGoals] = useState(initialGoals)
   const [tab, setTab] = useState<Tab>('all')
   const [adding, setAdding] = useState(false)
   const [loading, setLoading] = useState(false)
   const [contributing, setContributing] = useState<string | null>(null)
+  const [celebrating, setCelebrating] = useState<string | null>(null)
 
   const [name, setName] = useState('')
   const [emoji, setEmoji] = useState('🎯')
@@ -75,6 +81,8 @@ export function GoalList({ goals: initial }: { goals: GoalRow[] }) {
     setGoals(g =>
       g.map(goal => goal.id === id ? { ...goal, completed_at: new Date().toISOString() } : goal)
     )
+    setCelebrating(id)
+    setTimeout(() => setCelebrating(null), 2500)
   }
 
   async function handleDelete(id: string) {
@@ -90,6 +98,15 @@ export function GoalList({ goals: initial }: { goals: GoalRow[] }) {
 
   return (
     <div className="space-y-4">
+      {celebrating && (
+        <div className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none">
+          <div className="border border-hud-primary rounded p-8 bg-hud-bg text-center" style={{ boxShadow: '0 0 40px #00d4ff40' }}>
+            <div className="font-mono text-hud-primary text-2xl mb-2">OBJECTIVE COMPLETE</div>
+            <div className="font-mono text-hud-muted text-sm">+200 XP AWARDED, SIR</div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <div className="font-mono text-hud-muted text-[9px] tracking-widest">
           OBJECTIVES // SAVINGS GOALS
@@ -234,6 +251,33 @@ export function GoalList({ goals: initial }: { goals: GoalRow[] }) {
                 </div>
 
                 <GlowBar value={g.saved_amount} max={g.target_amount} height={6} />
+
+                {/* Time-to-reach */}
+                {!done && (() => {
+                  const remaining = g.target_amount - g.saved_amount
+                  if (remaining <= 0) return null
+                  if (monthlySavingsRate <= 0) {
+                    return (
+                      <div className="font-mono text-[9px] text-hud-muted mt-1">
+                        INCREASE SAVINGS TO REACH THIS GOAL
+                      </div>
+                    )
+                  }
+                  const months = Math.ceil(remaining / monthlySavingsRate)
+                  const display = months >= 24
+                    ? `~${(months / 12).toFixed(1)} years`
+                    : `~${months} month${months !== 1 ? 's' : ''}`
+                  const fasterMonths = Math.ceil(remaining / (monthlySavingsRate + 500))
+                  const fasterDisplay = fasterMonths >= 24
+                    ? `~${(fasterMonths / 12).toFixed(1)} years`
+                    : `~${fasterMonths} month${fasterMonths !== 1 ? 's' : ''}`
+                  return (
+                    <div className="font-mono text-[9px] text-hud-muted mt-1 space-y-0.5">
+                      <div>{display} at current rate</div>
+                      <div className="text-hud-muted/60">+$500/mo → {fasterDisplay}</div>
+                    </div>
+                  )
+                })()}
 
                 {contributing === g.id && (
                   <div className="flex gap-2 items-center pt-1">

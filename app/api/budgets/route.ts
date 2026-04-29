@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getBudgetsWithSpend, createBudget } from '@/lib/budget'
+import { awardXp } from '@/lib/xp'
 
 export function GET(request: Request) {
   const { searchParams } = new URL(request.url)
@@ -15,5 +16,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Missing fields' }, { status: 400 })
   }
   const budget = createBudget({ category, monthly_limit: Number(monthly_limit), month })
+  awardXp('budget_created', `Created budget for ${category}`)
   return NextResponse.json(budget, { status: 201 })
 }

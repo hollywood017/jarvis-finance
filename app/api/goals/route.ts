@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getGoals, createGoal } from '@/lib/goals'
+import { awardXp } from '@/lib/xp'
 
 export function GET() {
   return NextResponse.json(getGoals())
@@ -21,5 +22,6 @@ export async function POST(request: Request) {
     term,
     category: category ?? 'General',
   })
+  awardXp('goal_created', `Created goal: ${name}`)
   return NextResponse.json(goal, { status: 201 })
 }

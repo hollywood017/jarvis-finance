@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { contribute, completeGoal, deleteGoal } from '@/lib/goals'
+import { awardXp } from '@/lib/xp'
 
 export async function PATCH(
   request: Request,
@@ -13,11 +14,13 @@ export async function PATCH(
       return NextResponse.json({ error: 'amount must be positive' }, { status: 400 })
     }
     contribute(params.id, Number(amount))
+    awardXp('goal_contributed', `Contributed $${amount} to goal`)
     return NextResponse.json({ ok: true })
   }
 
   if (action === 'complete') {
     completeGoal(params.id)
+    awardXp('goal_completed', `Completed goal`)
     return NextResponse.json({ ok: true })
   }
 
