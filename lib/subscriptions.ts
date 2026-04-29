@@ -42,6 +42,70 @@ export function deleteSubscription(id: string): void {
 }
 
 export function detectSubscriptions(): number {
-  // Stub — full implementation in Task 3
-  return 0
+  const db = getDb()
+
+  // Get all merchants with 2+ transactions
+  const candidates = db.prepare(`
+    SELECT
+      merchant,
+      COUNT(*) as occurrence_count,
+      AVG(amount) as avg_amount,
+      MAX(date) as last_active,
+      MIN(date) as first_active
+    FROM transactions
+    WHERE amount > 0
+    GROUP BY merchant
+    HAVING occurrence_count >= 2
+  `).all() as Array<{
+    merchant: string
+    occurrence_count: number
+    avg_amount: number
+    last_active: string
+    first_active: string
+  }>
+
+  let detected = 0
+
+  for (const candidate of candidates) {
+    // Get all dates for this merchant, sorted
+    const dates = (db.prepare(
+      `SELECT date FROM transactions WHERE merchant = ? AND amount > 0 ORDER BY date ASC`
+    ).all(candidate.merchant) as Array<{ date: string }>).map(r => r.date)
+
+    if (dates.length < 2) continue
+
+    // Compute average gap in days between consecutive transactions
+    let totalGap = 0
+    for (let i = 1; i < dates.length; i++) {
+      const gap = (new Date(dates[i]).getTime() - new Date(dates[i - 1]).getTime()) / (1000 * 60 * 60 * 24)
+      totalGap += gap
+    }
+    const avgGap = totalGap / (dates.length - 1)
+
+    // Accept if gap matches monthly (25–35 days) or weekly (5–9 days)
+    const isMonthly = avgGap >= 25 && avgGap <= 35
+    const isWeekly = avgGap >= 5 && avgGap <= 9
+    if (!isMonthly && !isWeekly) continue
+
+    // Skip if already in subscriptions table
+    const existing = db.prepare(
+      'SELECT id FROM subscriptions WHERE merchant = ?'
+    ).get(candidate.merchant)
+    if (existing) continue
+
+    // Insert new subscription
+    db.prepare(`
+      INSERT INTO subscriptions (id, merchant, amount, interval_days, last_active)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(
+      randomUUID(),
+      candidate.merchant,
+      candidate.avg_amount,
+      Math.round(avgGap),
+      candidate.last_active
+    )
+    detected++
+  }
+
+  return detected
 }

@@ -27,6 +27,10 @@ export default function DashboardPage() {
   ).get(CURRENT_MONTH) as { total: number }
   const savedThisMonth = incomeRow.total - spendRow.total
 
+  const subRow = db.prepare(
+    `SELECT COUNT(*) as total, COALESCE(SUM(amount), 0) as monthly_cost FROM subscriptions WHERE flagged = 0`
+  ).get() as { total: number; monthly_cost: number }
+
   return (
     <div className="space-y-5">
       <MorningBriefing />
@@ -44,6 +48,24 @@ export default function DashboardPage() {
           <XpReactor />
         </HudTile>
       </div>
+
+      {/* Subscription alert banner */}
+      {subRow.total > 0 && (
+        <div className="flex items-center justify-between border border-amber-500/40 rounded p-3 bg-amber-500/5">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[9px] tracking-widest text-amber-400">SUBSCRIPTION AUDIT //</span>
+            <span className="font-sans text-sm text-hud-text">
+              {subRow.total} active · ${subRow.monthly_cost.toFixed(0)}/mo
+            </span>
+          </div>
+          <a
+            href="/subscriptions"
+            className="font-mono text-[9px] tracking-widest text-amber-400 border border-amber-500/40 rounded px-3 py-1 hover:bg-amber-500/10 transition-colors"
+          >
+            REVIEW
+          </a>
+        </div>
+      )}
 
       {/* Goals + Budget panels */}
       <div className="grid grid-cols-2 gap-3">
