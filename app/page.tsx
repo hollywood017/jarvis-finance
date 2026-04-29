@@ -1,8 +1,10 @@
 import { HudTile } from '@/components/hud/HudTile'
-import { ArcReactor } from '@/components/hud/ArcReactor'
 import { GlowBar } from '@/components/hud/GlowBar'
 import { getBudgetsWithSpend } from '@/lib/budget'
 import { getGoals } from '@/lib/goals'
+import { getDb } from '@/lib/db'
+import { MorningBriefing } from '@/components/jarvis/MorningBriefing'
+import { XpReactor } from '@/components/hud/XpReactor'
 
 const CURRENT_MONTH = new Date().toISOString().slice(0, 7)
 
@@ -14,25 +16,32 @@ export default function DashboardPage() {
   const budgets = getBudgetsWithSpend(CURRENT_MONTH).slice(0, 3)
   const goals = getGoals().filter(g => !g.completed_at).slice(0, 3)
 
+  const db = getDb()
+
+  const netWorthRow = db.prepare('SELECT COALESCE(SUM(balance), 0) AS total FROM accounts').get() as { total: number }
+  const spendRow = db.prepare(
+    `SELECT COALESCE(SUM(ABS(amount)), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount < 0`
+  ).get(CURRENT_MONTH) as { total: number }
+  const incomeRow = db.prepare(
+    `SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount > 0`
+  ).get(CURRENT_MONTH) as { total: number }
+  const savedThisMonth = incomeRow.total - spendRow.total
+
   return (
     <div className="space-y-5">
-      {/* Jarvis briefing — populated in Phase 5 */}
-      <div className="bg-hud-surface border border-hud-border rounded p-4">
-        <div className="font-mono text-hud-muted text-[9px] tracking-widest mb-3">
-          JARVIS // MORNING BRIEFING
-        </div>
-        <p className="font-sans text-hud-text text-sm leading-relaxed">
-          Financial systems initializing. Connect your accounts to begin, sir.
-        </p>
-      </div>
+      <MorningBriefing />
 
       {/* Stat tiles */}
       <div className="grid grid-cols-4 gap-3">
-        <HudTile label="Net Worth" value="—" sub="Connect accounts" />
-        <HudTile label="Monthly Spend" value="—" sub="No data yet" />
-        <HudTile label="Saved" value="—" sub="No data yet" />
+        <HudTile
+          label="Net Worth"
+          value={netWorthRow.total > 0 ? fmt(netWorthRow.total) : '—'}
+          sub={netWorthRow.total > 0 ? 'Linked accounts' : 'Connect accounts'}
+        />
+        <HudTile label="Monthly Spend" value={fmt(spendRow.total)} sub={CURRENT_MONTH} />
+        <HudTile label="Saved" value={fmt(savedThisMonth)} sub="This month" />
         <HudTile label="Saver Protocol">
-          <ArcReactor level={1} xp={0} xpToNext={500} />
+          <XpReactor />
         </HudTile>
       </div>
 
