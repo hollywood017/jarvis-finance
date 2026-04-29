@@ -17,6 +17,15 @@ function monthlyEquivalent(amount: number, intervalDays: number) {
   return (amount / intervalDays) * 30
 }
 
+function annualEquivalent(amount: number, intervalDays: number) {
+  return (amount / intervalDays) * 365
+}
+
+function daysSince(iso: string | null) {
+  if (!iso) return null
+  return Math.floor((Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60 * 24))
+}
+
 export function SubscriptionList({ subscriptions: initial }: { subscriptions: SubscriptionRow[] }) {
   const [subs, setSubs] = useState(initial)
   const [adding, setAdding] = useState(false)
@@ -137,7 +146,21 @@ export function SubscriptionList({ subscriptions: initial }: { subscriptions: Su
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <span className="font-mono text-xs text-hud-primary">{fmt(s.amount)}</span>
+                {(() => {
+                  const age = daysSince(s.last_active)
+                  const dormant = age !== null && age > 60
+                  return (
+                    <div className="flex flex-col items-end gap-0.5">
+                      <span className="font-mono text-xs text-hud-primary">{fmt(s.amount)}</span>
+                      <span className="font-mono text-[8px] tracking-widest text-hud-muted">
+                        {fmt(annualEquivalent(s.amount, s.interval_days))}/YR
+                        {age !== null && (
+                          <span className={dormant ? ' text-amber-400' : ''}> · {age}D AGO</span>
+                        )}
+                      </span>
+                    </div>
+                  )
+                })()}
                 <button
                   onClick={() => handleToggleFlag(s.id)}
                   title={s.flagged ? 'Unflag' : 'Flag'}

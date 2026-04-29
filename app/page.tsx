@@ -12,7 +12,9 @@ import { XpReactor } from '@/components/hud/XpReactor'
 const CURRENT_MONTH = new Date().toISOString().slice(0, 7)
 
 function fmt(n: number) {
-  return '$' + n.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  const sign = n < 0 ? '-' : ''
+  const abs = Math.abs(n).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  return sign + '$' + abs
 }
 
 export default function DashboardPage() {
@@ -25,12 +27,17 @@ export default function DashboardPage() {
   const budgets = getBudgetsWithSpend(CURRENT_MONTH).slice(0, 3)
   const goals = getGoals().filter(g => !g.completed_at).slice(0, 3)
 
-  const netWorthRow = db.prepare('SELECT COALESCE(SUM(balance), 0) AS total FROM accounts').get() as { total: number }
+  const netWorthRow = db.prepare(`
+    SELECT COALESCE(SUM(CASE
+      WHEN type IN ('credit','loan') THEN -balance
+      ELSE balance
+    END), 0) AS total FROM accounts
+  `).get() as { total: number }
   const spendRow = db.prepare(
-    `SELECT COALESCE(SUM(ABS(amount)), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount < 0`
+    `SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount > 0`
   ).get(CURRENT_MONTH) as { total: number }
   const incomeRow = db.prepare(
-    `SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount > 0`
+    `SELECT COALESCE(SUM(-amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount < 0`
   ).get(CURRENT_MONTH) as { total: number }
   const savedThisMonth = incomeRow.total - spendRow.total
 
@@ -46,8 +53,8 @@ export default function DashboardPage() {
       <div className="grid grid-cols-4 gap-3">
         <HudTile
           label="Net Worth"
-          value={netWorthRow.total > 0 ? fmt(netWorthRow.total) : '—'}
-          sub={netWorthRow.total > 0 ? 'Linked accounts' : 'Connect accounts'}
+          value={netWorthRow.total !== 0 ? fmt(netWorthRow.total) : '—'}
+          sub={netWorthRow.total !== 0 ? 'Linked accounts' : 'Connect accounts'}
         />
         <HudTile label="Monthly Spend" value={fmt(spendRow.total)} sub={CURRENT_MONTH} />
         <HudTile label="Saved" value={fmt(savedThisMonth)} sub="This month" />

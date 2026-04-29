@@ -93,16 +93,22 @@ export function detectSubscriptions(): number {
     ).get(candidate.merchant)
     if (existing) continue
 
+    // Auto-flag if dormant (>60 days since last seen) AND annual cost > $200
+    const ageDays = (Date.now() - new Date(candidate.last_active).getTime()) / (1000 * 60 * 60 * 24)
+    const annual = candidate.avg_amount * (365 / Math.max(avgGap, 1))
+    const autoFlag = ageDays > 60 && annual > 200 ? 1 : 0
+
     // Insert new subscription
     db.prepare(`
-      INSERT INTO subscriptions (id, merchant, amount, interval_days, last_active)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO subscriptions (id, merchant, amount, interval_days, last_active, flagged)
+      VALUES (?, ?, ?, ?, ?, ?)
     `).run(
       randomUUID(),
       candidate.merchant,
       candidate.avg_amount,
       Math.round(avgGap),
-      candidate.last_active
+      candidate.last_active,
+      autoFlag
     )
     detected++
   }

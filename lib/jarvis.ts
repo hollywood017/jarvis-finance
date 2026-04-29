@@ -4,6 +4,10 @@ import { getBudgetsWithSpend } from './budget'
 
 export interface FinancialContext {
   currentMonth: string
+  netWorth: number
+  monthlyIncome: number
+  monthlySpend: number
+  accounts: Array<{ name: string; type: string; balance: number }>
   budgets: Array<{ category: string; monthly_limit: number; spent: number }>
   goals: Array<{ name: string; emoji: string; target_amount: number; saved_amount: number; term: string }>
   subscriptions: Array<{ merchant: string; amount: number; interval_days: number; flagged: number }>
@@ -91,7 +95,27 @@ export function getFinancialContext(month: string): FinancialContext {
     else if (reportCount >= 3) adaptiveTier = 'pattern'
     else adaptiveTier = 'generic'
 
-    return { currentMonth: month, budgets, goals, subscriptions, recentTransactions, monthlyReports, memories, adaptiveTier }
+    const netWorth = (db.prepare(`
+      SELECT COALESCE(SUM(CASE WHEN type IN ('credit','loan') THEN -balance ELSE balance END), 0) AS total
+      FROM accounts
+    `).get() as { total: number }).total
+
+    const accounts = db.prepare(
+      'SELECT name, type, balance FROM accounts ORDER BY type, name'
+    ).all() as FinancialContext['accounts']
+
+    const monthlyIncome = (db.prepare(
+      `SELECT COALESCE(SUM(-amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount < 0`
+    ).get(month) as { total: number }).total
+
+    const monthlySpend = (db.prepare(
+      `SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount > 0`
+    ).get(month) as { total: number }).total
+
+    return {
+      currentMonth: month, netWorth, monthlyIncome, monthlySpend, accounts,
+      budgets, goals, subscriptions, recentTransactions, monthlyReports, memories, adaptiveTier,
+    }
   })()
 }
 
@@ -110,9 +134,16 @@ export function buildSystemPrompt(ctx: FinancialContext): string {
     '=== CURRENT FINANCIAL CONTEXT ===',
     `Month: ${ctx.currentMonth}`,
     `Advisory mode: ${ctx.adaptiveTier} - ${tierDescriptions[ctx.adaptiveTier]}`,
+    `Net worth: $${ctx.netWorth.toFixed(0)} (assets minus credit/loan debt)`,
+    `Income this month: $${ctx.monthlyIncome.toFixed(0)} | Spend this month: $${ctx.monthlySpend.toFixed(0)}`,
     '',
-    'BUDGETS:',
+    'ACCOUNTS:',
   ]
+  for (const a of ctx.accounts) {
+    const debt = a.type === 'credit' || a.type === 'loan'
+    lines.push(`- ${a.name} (${a.type}): $${a.balance.toFixed(0)}${debt ? ' [DEBT]' : ''}`)
+  }
+  lines.push('', 'BUDGETS:')
 
   for (const b of ctx.budgets) {
     const pct = b.monthly_limit > 0 ? Math.round((b.spent / b.monthly_limit) * 100) : 0

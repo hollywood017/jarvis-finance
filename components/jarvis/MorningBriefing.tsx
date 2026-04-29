@@ -15,39 +15,14 @@ const FALLBACK: BriefingData = {
 
 export function MorningBriefing() {
   const [data, setData] = useState<BriefingData | null>(null)
-  const [muted, setMuted] = useState(false)
   const router = useRouter()
 
   useEffect(() => {
-    const voiceEnabled = localStorage.getItem('jarvis_voice_enabled') !== 'false'
-    setMuted(!voiceEnabled)
-
     fetch('/api/jarvis/briefing')
       .then(r => r.json())
-      .then((d: BriefingData) => {
-        setData(d)
-        if (voiceEnabled && typeof window !== 'undefined' && window.speechSynthesis) {
-          const utter = new SpeechSynthesisUtterance(d.briefing)
-          utter.rate = 0.9
-          utter.pitch = 0.95
-          // Prefer en-GB voice
-          const voices = window.speechSynthesis.getVoices()
-          const gb = voices.find(v => v.lang === 'en-GB')
-          if (gb) utter.voice = gb
-          window.speechSynthesis.speak(utter)
-        }
-      })
+      .then((d: BriefingData) => setData(d))
       .catch(() => setData(FALLBACK))
   }, [])
-
-  function toggleMute() {
-    const next = !muted
-    setMuted(next)
-    localStorage.setItem('jarvis_voice_enabled', String(!next))
-    if (next && typeof window !== 'undefined' && window.speechSynthesis) {
-      window.speechSynthesis.cancel()
-    }
-  }
 
   function handleChip(chip: string) {
     router.push(`/jarvis?q=${encodeURIComponent(chip)}`)
@@ -57,16 +32,8 @@ export function MorningBriefing() {
 
   return (
     <div className="bg-hud-surface border border-hud-border rounded p-4">
-      <div className="flex items-start justify-between mb-3">
-        <div className="font-mono text-hud-muted text-[9px] tracking-widest">
-          JARVIS // MORNING BRIEFING
-        </div>
-        <button
-          onClick={toggleMute}
-          className="font-mono text-[9px] tracking-widest text-hud-muted border border-hud-border rounded px-2 py-0.5 hover:text-hud-primary hover:border-hud-primary transition-colors"
-        >
-          {muted ? 'VOICE OFF' : 'MUTE'}
-        </button>
+      <div className="font-mono text-hud-muted text-[9px] tracking-widest mb-3">
+        JARVIS // MORNING BRIEFING
       </div>
 
       <p className="font-sans text-hud-text text-sm leading-relaxed mb-3">
