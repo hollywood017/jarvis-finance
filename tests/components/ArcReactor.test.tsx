@@ -20,7 +20,7 @@ describe('ArcReactor', () => {
     const progressCircle = circles[1]
     const radius = 22 // (52/2) - 4
     const circumference = 2 * Math.PI * radius
-    const expected = circumference * 0.5 // 50% progress
+    const expected = circumference * (1 - 0.5) // strokeDashoffset at 50% progress
     expect(
       parseFloat(progressCircle.getAttribute('stroke-dashoffset')!)
     ).toBeCloseTo(expected, 1)

@@ -8,7 +8,7 @@ interface ArcReactorProps {
 export function ArcReactor({ level, xp, xpToNext, size = 52 }: ArcReactorProps) {
   const radius = size / 2 - 4
   const circumference = 2 * Math.PI * radius
-  const progress = Math.min(xp / xpToNext, 1)
+  const progress = xpToNext > 0 ? Math.min(xp / xpToNext, 1) : 0
   const strokeDashoffset = circumference * (1 - progress)
 
   return (
