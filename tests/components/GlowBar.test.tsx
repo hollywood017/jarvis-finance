@@ -36,4 +36,9 @@ describe('GlowBar', () => {
     const outer = container.querySelector('div') as HTMLElement
     expect(outer.style.height).toBe('8px')
   })
+
+  it('renders zero-width bar when max is 0', () => {
+    const { container } = render(<GlowBar value={0} max={0} />)
+    expect(getInnerBar(container).style.width).toBe('0%')
+  })
 })

@@ -5,7 +5,7 @@ interface GlowBarProps {
 }
 
 export function GlowBar({ value, max, height = 4 }: GlowBarProps) {
-  const pct = Math.min((value / max) * 100, 100)
+  const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0
   const isOver = value > max
   const isWarning = !isOver && pct >= 80
 
