@@ -15,8 +15,6 @@ export default function SettingsPage() {
     id: string; name: string; type: string; balance: number
   }>
 
-  const fmt = (n: number) => '$' + n.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-
   return (
     <div className="space-y-5">
       <div className="font-mono text-hud-muted text-[9px] tracking-widest">
@@ -38,7 +36,7 @@ export default function SettingsPage() {
                 {xp.totalXp.toLocaleString()} XP
               </div>
               <div className="font-mono text-hud-muted text-[9px]">
-                LEVEL {xp.level} // {xp.xpIntoLevel} / {xp.xpToNext} TO NEXT
+                LEVEL {xp.level} {'// '}{xp.xpIntoLevel} / {xp.xpToNext} TO NEXT
               </div>
             </div>
           </div>

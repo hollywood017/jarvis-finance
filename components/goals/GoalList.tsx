@@ -191,7 +191,7 @@ export function GoalList({ goals: initial }: { goals: GoalRow[] }) {
                     <span className="text-base">{g.emoji}</span>
                     <div>
                       <div className="font-mono text-xs tracking-wide text-hud-text uppercase">{g.name}</div>
-                      <div className="font-mono text-[9px] tracking-widest text-hud-muted uppercase">{g.category} // {g.term}</div>
+                      <div className="font-mono text-[9px] tracking-widest text-hud-muted uppercase">{g.category} {'// '}{g.term}</div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
