@@ -43,6 +43,7 @@ function initSchema(db: Database.Database): void {
       category TEXT NOT NULL,
       monthly_limit REAL NOT NULL,
       month TEXT NOT NULL,
+      nws TEXT CHECK (nws IN ('needs','wants','savings')),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -111,5 +112,11 @@ function initSchema(db: Database.Database): void {
   const cols = db.prepare("PRAGMA table_info(accounts)").all() as { name: string }[]
   if (!cols.find(c => c.name === 'plaid_item_id')) {
     db.exec('ALTER TABLE accounts ADD COLUMN plaid_item_id TEXT')
+  }
+
+  // Add nws to budgets if missing (schema migration)
+  const budgetCols = db.prepare("PRAGMA table_info(budgets)").all() as { name: string }[]
+  if (!budgetCols.find(c => c.name === 'nws')) {
+    db.exec("ALTER TABLE budgets ADD COLUMN nws TEXT CHECK (nws IN ('needs','wants','savings'))")
   }
 }

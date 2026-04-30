@@ -1,8 +1,10 @@
 import { getDb } from './db'
+import { classifyCategory, type NWS } from './budget'
 
 export interface ProposedBudget {
   category: string
   monthly_limit: number
+  nws: NWS
   basis: string
 }
 
@@ -26,7 +28,8 @@ function median(values: number[]): number {
 export function proposeBudget(): BudgetProposal {
   const db = getDb()
   const today = new Date()
-  const start = new Date(today.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  // Use 6 months of history for better pattern detection
+  const start = new Date(today.getTime() - 180 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
   const end = today.toISOString().slice(0, 10)
 
   // Plaid sign convention: amount > 0 = outflow (spend), amount < 0 = inflow (income)
@@ -58,7 +61,8 @@ export function proposeBudget(): BudgetProposal {
     proposals.push({
       category,
       monthly_limit: limit,
-      basis: `Median of last 3 months: $${med.toFixed(0)}`,
+      nws: classifyCategory(category),
+      basis: `Median of last 6 months: $${med.toFixed(0)}`,
     })
   }
 
@@ -72,7 +76,7 @@ export function proposeBudget(): BudgetProposal {
     proposals = proposals.map(p => ({
       ...p,
       monthly_limit: ROUND(p.monthly_limit * scale),
-      basis: p.basis + ` · scaled to fit 80% income cap`,
+      basis: p.basis + ' · scaled to fit 80% income cap',
     }))
     total = proposals.reduce((s, p) => s + p.monthly_limit, 0)
   }

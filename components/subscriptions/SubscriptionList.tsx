@@ -33,6 +33,28 @@ export function SubscriptionList({ subscriptions: initial }: { subscriptions: Su
   const [amount, setAmount] = useState('')
   const [intervalDays, setIntervalDays] = useState('30')
   const [loading, setLoading] = useState(false)
+  const [scanning, setScanning] = useState(false)
+  const [scanMsg, setScanMsg] = useState<string | null>(null)
+
+  async function handleScan(institution?: string) {
+    setScanning(true)
+    setScanMsg(null)
+    const res = await fetch('/api/subscriptions/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(institution ? { institution } : {}),
+    })
+    const data = await res.json()
+    if (!res.ok) {
+      setScanMsg(data.error ?? 'Scan failed')
+    } else {
+      setScanMsg(`+${data.detected} new subscription${data.detected !== 1 ? 's' : ''} detected from ${data.institution}`)
+      // Refresh list
+      const listRes = await fetch('/api/subscriptions')
+      if (listRes.ok) setSubs(await listRes.json())
+    }
+    setScanning(false)
+  }
 
   const totalMonthly = subs.reduce((sum, s) => sum + monthlyEquivalent(s.amount, s.interval_days), 0)
 
@@ -68,13 +90,37 @@ export function SubscriptionList({ subscriptions: initial }: { subscriptions: Su
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="font-mono text-hud-muted text-[9px] tracking-widest">SUBSCRIPTION AUDIT</div>
-        <button
-          onClick={() => setAdding(a => !a)}
-          className="font-mono text-[9px] tracking-widest text-hud-primary border border-hud-border rounded px-2 py-1 hover:bg-hud-surface transition-colors"
-        >
-          {adding ? 'CANCEL' : '+ ADD'}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => handleScan('capital one')}
+            disabled={scanning}
+            title="Scan Capital One transactions for recurring charges"
+            className="font-mono text-[9px] tracking-widest text-amber-400 border border-amber-500/40 rounded px-2 py-1 hover:bg-amber-500/10 transition-colors disabled:opacity-50"
+          >
+            {scanning ? 'SCANNING...' : 'SCAN CAPITAL ONE'}
+          </button>
+          <button
+            onClick={() => handleScan()}
+            disabled={scanning}
+            title="Deep scan all accounts for recurring charges"
+            className="font-mono text-[9px] tracking-widest text-hud-primary border border-hud-border rounded px-2 py-1 hover:bg-hud-surface transition-colors disabled:opacity-50"
+          >
+            {scanning ? 'SCANNING...' : 'DEEP SCAN ALL'}
+          </button>
+          <button
+            onClick={() => setAdding(a => !a)}
+            className="font-mono text-[9px] tracking-widest text-hud-primary border border-hud-border rounded px-2 py-1 hover:bg-hud-surface transition-colors"
+          >
+            {adding ? 'CANCEL' : '+ ADD'}
+          </button>
+        </div>
       </div>
+
+      {scanMsg && (
+        <div className="font-mono text-[9px] tracking-widest text-hud-primary border border-hud-primary/30 rounded p-2">
+          {scanMsg}
+        </div>
+      )}
 
       {/* Summary tile */}
       <div className="border border-hud-border rounded p-3 bg-hud-surface flex justify-between items-center">

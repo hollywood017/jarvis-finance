@@ -17,7 +17,7 @@ export async function POST() {
   const month = CURRENT_MONTH()
 
   const insert = db.prepare(`
-    INSERT INTO budgets (id, category, monthly_limit, month) VALUES (?, ?, ?, ?)
+    INSERT INTO budgets (id, category, monthly_limit, month, nws) VALUES (?, ?, ?, ?, ?)
   `)
   const exists = db.prepare(
     `SELECT id FROM budgets WHERE category = ? AND month = ?`
@@ -26,7 +26,7 @@ export async function POST() {
   const tx = db.transaction(() => {
     for (const b of proposal.budgets) {
       if (exists.get(b.category, month)) continue
-      insert.run(randomUUID(), b.category, b.monthly_limit, month)
+      insert.run(randomUUID(), b.category, b.monthly_limit, month, b.nws)
     }
   })
   tx()
