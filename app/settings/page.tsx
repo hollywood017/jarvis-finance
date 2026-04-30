@@ -7,7 +7,6 @@ import { ArcReactor } from '@/components/hud/ArcReactor'
 import { MemoryLog } from '@/components/settings/MemoryLog'
 import { AccountManager } from '@/components/settings/AccountManager'
 import { AnalysisPanel } from '@/components/settings/AnalysisPanel'
-import { VoicePanel } from '@/components/settings/VoicePanel'
 
 export default function SettingsPage() {
   const memories = getRecentMemories(50)
@@ -23,9 +22,7 @@ export default function SettingsPage() {
         SYSTEM SETTINGS // JARVIS CONFIGURATION
       </div>
 
-      <div className="grid grid-cols-3 gap-4">
-        <VoicePanel />
-
+      <div className="grid grid-cols-2 gap-4">
         {/* XP Status — server-rendered */}
         <div className="border border-hud-border rounded p-4 bg-hud-surface">
           <div className="font-mono text-hud-muted text-[9px] tracking-widest mb-3">

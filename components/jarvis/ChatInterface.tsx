@@ -70,7 +70,7 @@ export function ChatInterface() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ eventType: 'jarvis_chat', description: 'Jarvis consultation' }),
-    }).catch(() => {})
+    }).catch(err => console.error('XP award failed:', err))
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {

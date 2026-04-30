@@ -24,13 +24,13 @@ export async function POST(request: Request) {
 
   const db = getDb()
 
-  // Compute actuals from transactions
+  // Compute actuals — Plaid convention: positive=outflow(spend), negative=inflow(income)
   const incomeRow = db.prepare(
-    `SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount > 0`
+    `SELECT COALESCE(SUM(-amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount < 0`
   ).get(month) as { total: number }
 
   const spendRow = db.prepare(
-    `SELECT COALESCE(SUM(ABS(amount)), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount < 0`
+    `SELECT COALESCE(SUM(amount), 0) AS total FROM transactions WHERE date LIKE ? || '-%' AND amount > 0`
   ).get(month) as { total: number }
 
   const incomeVal = incomeRow.total

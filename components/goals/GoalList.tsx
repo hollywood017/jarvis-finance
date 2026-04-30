@@ -46,6 +46,7 @@ export function GoalList({ goals: initialGoals, monthlySavingsRate = 0 }: GoalLi
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, emoji, target_amount: Number(target), term, category }),
     })
+    if (!res.ok) { setLoading(false); return }
     const newGoal = await res.json()
     setGoals(g => [newGoal, ...g])
     setName('')
@@ -60,11 +61,12 @@ export function GoalList({ goals: initialGoals, monthlySavingsRate = 0 }: GoalLi
   async function handleContribute(id: string) {
     const amt = Number(contributeAmt)
     if (!amt || amt <= 0) return
-    await fetch(`/api/goals/${id}`, {
+    const res = await fetch(`/api/goals/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'contribute', amount: amt }),
     })
+    if (!res.ok) return
     setGoals(g =>
       g.map(goal => goal.id === id ? { ...goal, saved_amount: goal.saved_amount + amt } : goal)
     )
@@ -73,11 +75,12 @@ export function GoalList({ goals: initialGoals, monthlySavingsRate = 0 }: GoalLi
   }
 
   async function handleComplete(id: string) {
-    await fetch(`/api/goals/${id}`, {
+    const res = await fetch(`/api/goals/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'complete' }),
     })
+    if (!res.ok) return
     setGoals(g =>
       g.map(goal => goal.id === id ? { ...goal, completed_at: new Date().toISOString() } : goal)
     )
@@ -86,7 +89,8 @@ export function GoalList({ goals: initialGoals, monthlySavingsRate = 0 }: GoalLi
   }
 
   async function handleDelete(id: string) {
-    await fetch(`/api/goals/${id}`, { method: 'DELETE' })
+    const res = await fetch(`/api/goals/${id}`, { method: 'DELETE' })
+    if (!res.ok) return
     setGoals(g => g.filter(goal => goal.id !== id))
   }
 

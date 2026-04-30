@@ -31,17 +31,18 @@ export function BudgetList({ budgets: initial }: { budgets: BudgetRow[] }) {
   async function handleGenerate() {
     setGenerating(true)
     const res = await fetch('/api/budgets/propose')
-    setProposal(await res.json())
+    if (res.ok) setProposal(await res.json())
     setGenerating(false)
   }
 
   async function handleCommit() {
     setCommitting(true)
-    await fetch('/api/budgets/propose', { method: 'POST' })
+    const commitRes = await fetch('/api/budgets/propose', { method: 'POST' })
+    if (!commitRes.ok) { setCommitting(false); return }
     setProposal(null)
     setCommitting(false)
     const res = await fetch(`/api/budgets?month=${CURRENT_MONTH}`)
-    setBudgets(await res.json())
+    if (res.ok) setBudgets(await res.json())
     router.refresh()
   }
 
@@ -49,18 +50,19 @@ export function BudgetList({ budgets: initial }: { budgets: BudgetRow[] }) {
     e.preventDefault()
     if (!category || !limit) return
     setLoading(true)
-    await fetch('/api/budgets', {
+    const addRes = await fetch('/api/budgets', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ category, monthly_limit: Number(limit), month: CURRENT_MONTH }),
     })
+    if (!addRes.ok) { setLoading(false); return }
     setCategory('')
     setLimit('')
     setAdding(false)
     setLoading(false)
     router.refresh()
     const res = await fetch(`/api/budgets?month=${CURRENT_MONTH}`)
-    setBudgets(await res.json())
+    if (res.ok) setBudgets(await res.json())
   }
 
   async function handleDelete(id: string) {
