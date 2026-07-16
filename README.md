@@ -2,6 +2,11 @@
 
 A personal financial co-pilot built with Next.js, SQLite, Plaid, and Claude AI. Connect your real bank accounts and credit cards, then let Jarvis analyze your spending, surface subscriptions you've forgotten about, build a budget from your actual history, and track your savings goals — all inside a dark HUD-style interface.
 
+
+![J.A.R.V.I.S Finance — HUD interface](assets/hero.png)
+
+> **Runs locally.** J.A.R.V.I.S links real bank accounts through Plaid and works with live financial data, so it isn't publicly deployed — the screenshot above is the running app. Built with Next.js, Plaid, and the Claude API (`claude-sonnet-4-6`).
+
 ---
 
 ## What It Does
